@@ -20,15 +20,13 @@ def resolve_output_path():
     return "/output/entry.txt"
 
 
-def main():
-    line = JOKE
-    if not (1 <= len(line) <= 200):
-        raise ValueError("entry must be 1-200 characters, got %d" % len(line))
-    if not line.strip():
-        raise ValueError("entry must not be only whitespace")
-    line.encode("utf-8")
+def write_entry(path, line):
+    """Write the validated line to path, then read it back.
 
-    path = resolve_output_path()
+    Keeping the write/read-back in one helper makes main() only about
+    validation and path resolution; the exact bytes on disk are verified
+    here, so a silent short write cannot slip through unnoticed.
+    """
     directory = os.path.dirname(path)
     if directory:
         os.makedirs(directory, exist_ok=True)
@@ -39,6 +37,21 @@ def main():
     if written != line + "\n":
         raise ValueError("output read-back mismatch")
     os.chmod(path, 0o644)
+
+
+def main():
+    line = JOKE
+    if not (1 <= len(line) <= 200):
+        raise ValueError("entry must be 1-200 characters, got %d" % len(line))
+    if not line.strip():
+        raise ValueError("entry must not be only whitespace")
+    # The entry must stay exactly one line: any embedded newline or control
+    # character would silently change the file's line count downstream.
+    if any(ord(ch) < 0x20 for ch in line):
+        raise ValueError("entry must not contain control characters")
+    line.encode("utf-8")
+
+    write_entry(resolve_output_path(), line)
 
 
 if __name__ == "__main__":
